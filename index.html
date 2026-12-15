@@ -6,17 +6,13 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="style.css"></head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="logo">U</div><div><div class="eyebrow">UltraTelecom · NOC</div><div class="title">Ordens sem acesso</div><div class="version"><span class="version-dot"></span><span id="appVersion">Versão 1.9.5</span></div></div></div><div class="privacy">Processamento local no navegador</div></header>
+<header class="top"><div class="brand"><div class="logo">U</div><div><div class="eyebrow">UltraTelecom · NOC</div><div class="title">Ordens sem acesso</div><div class="version"><span class="version-dot"></span><span id="appVersion">Versão 1.9.6</span></div></div></div><div class="privacy">Processamento local no navegador</div></header>
 <section class="upload" id="drop"><strong>Arraste sua planilha para cá</strong><p>ou selecione um arquivo CSV ou XLSX exportado do sistema.</p><label class="btn" for="file">Selecionar planilha</label><input id="file" type="file" accept=".csv,.xlsx,.xls"></section>
 <section class="stats">
 <div class="stat"><div class="label">Registros carregados</div><div class="num" id="total">—</div><div class="hint">Linhas válidas da planilha</div></div>
 <div class="stat"><div class="label">Conexão = Sim</div><div class="num" id="sim">—</div><div class="hint">Status conexão</div></div>
 <div class="stat"><div class="label">ONU Offline</div><div class="num" id="onuOffline">—</div><div class="hint" id="onuOnlineHint">ONU Online: —</div></div>
-<div class="stat"><div class="label">Chamados exibidos</div><div class="num" id="matches">—</div><div class="hint" id="ctoAvgAlertHint">Caixas abaixo de -25 dBm: —</div></div>
-</section>
-<section class="ctoalert hidden" id="ctoAlert">
-<div class="ctoalert-head"><b>Alerta de Caixa (CTO) — Média de sinal abaixo de -25 dBm</b><span id="ctoAlertSub"></span></div>
-<div class="ctoalert-list" id="ctoAlertList"></div>
+<div class="stat"><div class="label">Chamados exibidos</div><div class="num" id="matches">—</div><div class="hint" id="alertCornerHint">Alertas no canto: —</div></div>
 </section>
 <div class="filters">
 <div class="searchbox" id="searchBox">
@@ -35,6 +31,11 @@
 <label>Caixa<input id="fCaixa" type="text" placeholder="Digite a caixa" disabled></label>
 </div></section>
 <section class="tablebox"><div class="tablehead"><b>Chamados encontrados</b><span id="shown">Aguardando planilha</span></div><div class="scroll"><table><thead><tr><th>Abertura</th><th>Cidade</th><th>Colaborador</th><th>Login</th><th>Relato do cliente</th><th>Sinal da fibra</th><th>Ações tomadas</th></tr></thead><tbody id="tbody"><tr><td colspan="7" class="empty">Carregue uma planilha para começar.</td></tr></tbody></table></div></section>
-<footer class="footer" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span>Ideia de: João Fretes 👱🏻</span><span>Criado por: Alysson 🏃🏻</span><span id="footerVersion">Ordens sem acesso · v1.9.5</span></footer>
-</main><div class="modal" id="modal"><div class="dialog"><div class="dialoghead"><b id="modalTitle">Mensagem</b><button class="close" id="close">Fechar</button></div><pre id="modalText"></pre></div></div>
+<footer class="footer" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span>Ideia de: João Fretes 👱🏻</span><span>Criado por: Alysson 🏃🏻</span><span id="footerVersion">Ordens sem acesso · v1.9.6</span></footer>
+</main>
+<aside class="corner-alerts hidden" id="cornerAlerts" aria-live="polite">
+<div class="corner-head"><b>Alertas NOC</b><button class="corner-min" id="toggleCorner" type="button">Minimizar</button></div>
+<div class="corner-body" id="cornerBody"></div>
+</aside>
+<div class="modal" id="modal"><div class="dialog"><div class="dialoghead"><b id="modalTitle">Mensagem</b><button class="close" id="close">Fechar</button></div><pre id="modalText"></pre></div></div>
 <script src="script.js"></script></body></html>
