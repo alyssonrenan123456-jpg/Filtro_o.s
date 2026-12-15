@@ -1,120 +1,206 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ordens sem acesso | UltraTelecom</title>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<link rel="stylesheet" href="style.css"></head>
-<body><main class="wrap">
-<header class="top">
-  <div class="brand">
-    <div class="logo" aria-label="Sem acesso Wi-Fi">
-      <svg class="wifi-alert-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
-        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-        <line x1="12" y1="20" x2="12.01" y2="20"></line>
-        <line x1="19.5" y1="5.5" x2="19.5" y2="10.5"></line>
-        <line x1="19.5" y1="13.5" x2="19.51" y2="13.5"></line>
-      </svg>
-    </div>
-    <div>
-      <div class="eyebrow">UltraTelecom · NOC</div>
-      <div class="title-row">
-        <h1 class="title">Ordens sem acesso</h1>
-        <span class="version"><span class="version-dot"></span><span id="appVersion">Versão 2.2</span></span>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ordens sem acesso · Painel NOC</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <div class="app-shell">
+    <header class="topbar glass-card">
+      <div class="brand-group">
+        <h1>Ordens sem acesso</h1>
+        <span id="appVersion" class="badge">v2.2.2</span>
       </div>
+
+      <div class="top-actions">
+        <div id="authStatus" class="auth-status">Não autenticado</div>
+        <button type="button" id="authBtn" class="btn btn-ghost">Entrar</button>
+      </div>
+    </header>
+
+    <section class="controls-bar glass-card">
+      <div id="drop" class="drop-zone">
+        <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden />
+        <label for="file" class="drop-label">
+          <strong>Selecionar planilha</strong> ou arraste um arquivo <code>.xlsx</code> / <code>.csv</code> aqui
+        </label>
+      </div>
+
+      <div class="toolbar-actions">
+        <button type="button" id="toggleSearch" class="btn btn-ghost" disabled>Buscar</button>
+        <button type="button" id="toggleFilters" class="btn btn-ghost" disabled>Exibir filtros avançados</button>
+        <button type="button" id="export" class="btn btn-primary" disabled>Exportar CSV</button>
+      </div>
+
+      <div id="searchBox" class="search-box">
+        <input type="text" id="search" placeholder="Buscar por cidade, login, colaborador, caixa, relato, sinal, ações ou obs..." disabled />
+      </div>
+
+      <div id="filterPanel" class="filter-panel hidden">
+        <div class="filter-grid">
+          <div class="field">
+            <label for="fConexao">Status conexão</label>
+            <select id="fConexao" disabled>
+              <option value="">Todos</option>
+              <option value="sim">Sim</option>
+              <option value="nao">Não</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fOnu">Status ONU</label>
+            <select id="fOnu" disabled>
+              <option value="">Todos</option>
+              <option value="Online">Online</option>
+              <option value="Offline">Offline</option>
+              <option value="Não identificado">Não identificado</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fAberturaDe">Abertura de</label>
+            <input type="date" id="fAberturaDe" disabled />
+          </div>
+
+          <div class="field">
+            <label for="fAberturaAte">Abertura até</label>
+            <input type="date" id="fAberturaAte" disabled />
+          </div>
+
+          <div class="field">
+            <label for="fCidade">Cidade</label>
+            <input type="text" id="fCidade" placeholder="Ex.: Joinville" disabled />
+          </div>
+
+          <div class="field">
+            <label for="fCaixa">Caixa / CTO</label>
+            <input type="text" id="fCaixa" placeholder="Ex.: CTO-01" disabled />
+          </div>
+        </div>
+
+        <div class="filter-footer">
+          <button type="button" id="clearFilters" class="btn btn-ghost">Limpar filtros</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-strip">
+      <div class="stat-card glass-card">
+        <span class="stat-label">Total de chamados</span>
+        <strong id="total" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card glass-card">
+        <span class="stat-label">Conexão ativa (Sim)</span>
+        <strong id="sim" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card glass-card">
+        <span class="stat-label">ONU Offline</span>
+        <strong id="onuOffline" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card glass-card">
+        <span class="stat-label">Correspondências</span>
+        <strong id="matches" class="stat-value">0</strong>
+      </div>
+    </section>
+
+    <section class="table-wrap glass-card">
+      <div class="table-meta">
+        <span id="shown" class="muted">0 de 0 chamados</span>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Abertura</th>
+              <th>Cidade</th>
+              <th>Colaborador</th>
+              <th>Login</th>
+              <th>Relato do cliente</th>
+              <th>Sinal da fibra</th>
+              <th>Ações tomadas</th>
+              <th>Obs</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr>
+              <td colspan="8" class="empty">Carregue uma planilha para visualizar os chamados.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer glass-card">
+      <span id="footerVersion" class="muted">Ordens sem acesso · v2.2.2</span>
+    </footer>
+  </div>
+
+  <!-- Alerta flutuante de caixas com múltiplos chamados -->
+  <aside id="cornerAlerts" class="corner-alerts glass-card hidden">
+    <div class="corner-header">
+      <span>Alertas de CTO</span>
+      <button type="button" id="toggleCorner" class="btn-mini">Minimizar</button>
+    </div>
+    <div id="cornerBody" class="corner-body"></div>
+  </aside>
+
+  <!-- Tela de login inicial -->
+  <div id="loginModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Acesso ao Painel NOC</h3>
+          <p class="muted">Entre com seu usuário para acessar o painel e registrar observações.</p>
+        </div>
+      </div>
+
+      <form id="loginForm">
+        <label for="loginUser">Usuário</label>
+        <input type="text" id="loginUser" placeholder="Ex.: alysson" required autocomplete="username" />
+
+        <label for="loginPass">Senha</label>
+        <input type="password" id="loginPass" placeholder="Digite sua senha" required autocomplete="current-password" />
+
+        <div id="loginError" class="form-error"></div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Entrar</button>
+        </div>
+      </form>
     </div>
   </div>
-  <div class="privacy"><span class="privacy-dot"></span>Processamento local</div>
-</header>
 
-<section class="upload" id="drop">
-  <div class="upload-inner">
-    <div class="upload-icon" aria-hidden="true">↑</div>
-    <div class="upload-copy">
-      <strong>Arraste sua planilha para cá</strong>
-      <span>ou selecione um arquivo CSV ou XLSX exportado do sistema</span>
+  <!-- Modal de observações do chamado -->
+  <div id="obsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="obsModalTitle">Observações</h3>
+          <div id="obsModalMeta" class="muted"></div>
+        </div>
+        <button type="button" id="obsClose" class="btn btn-ghost">Fechar</button>
+      </div>
+
+      <div id="obsList" class="obs-list"></div>
+
+      <form id="obsForm">
+        <label for="obsInput">Descrever observação</label>
+        <textarea id="obsInput" rows="3" placeholder="Descreva aqui o andamento, teste, sinal ou observação do chamado..." required></textarea>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Salvar observação</button>
+        </div>
+      </form>
     </div>
-    <label class="btn primary" for="file">Selecionar planilha</label>
   </div>
-  <input id="file" type="file" accept=".csv,.xlsx,.xls">
-</section>
 
-<section class="stats">
-  <div class="stat"><div class="label">Registros carregados</div><div class="num" id="total">—</div><div class="hint">Linhas válidas</div></div>
-  <div class="stat"><div class="label">Conexão = Sim</div><div class="num" id="sim">—</div><div class="hint">Com conexão</div></div>
-  <div class="stat"><div class="label">ONU Offline</div><div class="num" id="onuOffline">—</div><div class="hint">Sem sinal na ONU</div></div>
-  <div class="stat"><div class="label">Chamados exibidos</div><div class="num" id="matches">—</div><div class="hint">Resultado atual</div></div>
-</section>
-
-<div class="toolbar">
-  <div class="toolbar-left">
-    <div class="searchbox" id="searchBox">
-      <button class="btn ghost search-toggle" id="toggleSearch" type="button" disabled>
-        <span class="icon" aria-hidden="true">⌕</span>
-        <span>Pesquisar</span>
-      </button>
-      <input class="search" id="search" placeholder="Cidade, colaborador, login ou caixa..." disabled>
-    </div>
-    <button class="btn ghost" id="toggleFilters" type="button" disabled>Exibir filtros avançados</button>
-  </div>
-  <button class="btn ghost" id="export" disabled>Exportar CSV</button>
-</div>
-
-<section class="filterpanel hidden" id="filterPanel">
-  <div class="filtertitle">
-    <b>Filtros avançados</b>
-    <button class="btn text" id="clearFilters" type="button">Limpar tudo</button>
-  </div>
-  <div class="filtergrid">
-    <label>Conexão<select id="fConexao" disabled><option value="">Todas</option><option>Sim</option><option>Não</option></select></label>
-    <label>Status da ONU<select id="fOnu" disabled><option value="">Todos</option><option>Online</option><option>Offline</option><option>Não identificado</option></select></label>
-    <label>Abertura (De)<input id="fAberturaDe" type="date" disabled></label>
-    <label>Abertura (Até)<input id="fAberturaAte" type="date" disabled></label>
-    <label>Cidade<input id="fCidade" type="text" placeholder="Ex.: Caçador" disabled></label>
-    <label>Caixa<input id="fCaixa" type="text" placeholder="Ex.: RSL-0605" disabled></label>
-  </div>
-</section>
-
-<section class="tablebox">
-  <div class="tablehead">
-    <b>Chamados encontrados</b>
-    <span id="shown">Aguardando planilha</span>
-  </div>
-  <div class="scroll">
-    <table>
-      <thead>
-        <tr>
-          <th>Abertura</th>
-          <th>Cidade</th>
-          <th>Colaborador</th>
-          <th>Login</th>
-          <th>Relato do cliente</th>
-          <th>Sinal da fibra</th>
-          <th>Ações tomadas</th>
-        </tr>
-      </thead>
-      <tbody id="tbody">
-        <tr><td colspan="7" class="empty">Carregue uma planilha para começar.</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-
-<footer class="footer">
-  <span>Ideia de: João Fretes 👱🏻</span>
-  <span>Criado por: Alysson 🏃🏻</span>
-  <span id="footerVersion">Ordens sem acesso · v2.2</span>
-</footer>
-</main>
-
-<aside class="corner-alerts hidden" id="cornerAlerts" aria-live="polite">
-  <div class="corner-head">
-    <div class="corner-head-title"><span class="pulse-dot"></span><b>Alertas NOC</b></div>
-    <button class="corner-min" id="toggleCorner" type="button">Minimizar</button>
-  </div>
-  <div class="corner-body" id="cornerBody"></div>
-</aside>
-
-<div class="modal" id="modal"><div class="dialog"><div class="dialoghead"><b id="modalTitle">Mensagem</b><button class="close" id="close">Fechar</button></div><pre id="modalText"></pre></div></div>
-<script src="script.js"></script></body></html>
+  <script src="script.js"></script>
+</body>
+</html>
