@@ -54,6 +54,7 @@ body{
   font-size:17px;
   box-shadow:0 8px 24px rgba(2,132,199,.28);
 }
+.wifi-alert-icon{display:block}
 .eyebrow{
   color:var(--accent);
   font-size:10.5px;
@@ -366,7 +367,7 @@ td{
   padding:11px 9px;
   border-top:1px solid rgba(148,179,214,.08);
   font-size:12px;
-  vertical-align:top;
+  vertical-align:middle;
 }
 tbody tr{transition:background .14s}
 tbody tr:hover td{background:rgba(56,189,248,.04)}
@@ -400,6 +401,7 @@ tbody tr.row-alert:hover td{background:rgba(251,113,133,.10)}
   word-break:normal;
   line-height:1.5;
   color:var(--text-soft);
+  vertical-align:middle;
 }
 .sectiontext{
   white-space:pre-wrap;
