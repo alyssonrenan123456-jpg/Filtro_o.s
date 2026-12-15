@@ -1,4 +1,4 @@
-const APP_VERSION='2.2';
+const APP_VERSION='2.2.1';
 const SIGNAL_ATTENUATION_DBM=-25;
 const CTO_MULTI_MIN=2;
 const $=id=>document.getElementById(id);
@@ -26,8 +26,8 @@ function getCaixa(sinal){const m=String(sinal||'').match(/(?:^|\n|\s)CAIXA\s*:\s
 function getOnuStatus(message){const s=extractSection(message,'SINAL\\s+DA\\s+FIBRA',['CLIENTE\\s+DOCUMENTADO\\s+NA\\s+CAIXA','AÇÕES\\s+TOMADAS','RESULTADO\\s+FINAL']);const match=s.match(/(?:^|\s)STATUS\s*:\s*([^\n\r]+)/i);if(!match)return 'Não identificado';const v=norm(match[1]).replace(/[\s_]/g,'-');if(/\bon-?line\b|\bonline\b/.test(v))return 'Online';if(/\boff-?line\b|\boffline\b/.test(v))return 'Offline';return match[1].trim();}
 function getRowSignalDbm(sinal){
  const text=String(sinal||'');
- const matches=[...text.matchAll(/(?:RX|TX|SINAL|POT[ÊE]NCIA|ONU|OLT)?[^-\d]{0,12}(-\d{1,2}(?:[.,]\d{1,2})?)\s*dBm/gi)];
- const values=matches.map(m=>Number(m[1].replace(',','.'))).filter(n=>!Number.isNaN(n));
+ const matches=[...text.matchAll(/(?:RX|TX|SINAL|POT[ÊE]NCIA|DBM)[^\n\r-]{0,18}(-\d{1,2}(?:[.,]\d{1,2})?)(?:\s*dBm)?/gi)];
+ const values=matches.map(m=>Number(m[1].replace(',','.'))).filter(n=>!Number.isNaN(n)&&n<0&&n>-80);
  if(!values.length)return null;
  return Math.min(...values);
 }
