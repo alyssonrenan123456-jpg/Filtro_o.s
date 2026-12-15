@@ -1,10 +1,11 @@
-const APP_VERSION='1.9.3';
+const APP_VERSION='1.9.4';
 const SIGNAL_THRESHOLD_DBM=-27;
 const CTO_ALERT_MIN=3;
 const $=id=>document.getElementById(id);
 $('appVersion').textContent='Versão '+APP_VERSION;
 $('footerVersion').textContent='Ordens sem acesso · v'+APP_VERSION;
 let allRows=[],visibleRows=[];
+let searchExpanded=false,filtersExpanded=false;
 function norm(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
 function cleanSection(s){return String(s||'').replace(/\r/g,' ').replace(/[\t ]+/g,' ').replace(/\s*[-=]{5,}\s*/g,' ').replace(/\s{2,}/g,' ').trim().replace(/^[：:>\-=\s]+|[：:>\-=\s]+$/g,'')}
 function extractSection(message,start,ends){
@@ -51,6 +52,16 @@ function toIsoDate(value){
 }
 function csvCell(v){let s=String(v??'').replace(/[\r\n\t]+/g,' ').replace(/\s{2,}/g,' ').trim();return '"'+s.replace(/"/g,'""')+'"'}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function setSearchOpen(open){
+ searchExpanded=Boolean(open);
+ $('searchBox').classList.toggle('open',searchExpanded);
+ if(searchExpanded)$('search').focus();
+}
+function setFiltersOpen(open){
+ filtersExpanded=Boolean(open);
+ $('filterPanel').classList.toggle('hidden',!filtersExpanded);
+ $('toggleFilters').textContent=filtersExpanded?'Ocultar filtros avançados':'Exibir filtros avançados';
+}
 function renderCtoAlerts(rows){
  const box=$('ctoAlert'),list=$('ctoAlertList'),sub=$('ctoAlertSub');
  if(!rows.length){box.classList.add('hidden');list.innerHTML='';return;}
@@ -102,7 +113,9 @@ function render(){
   return `<tr class="${r.SinalInfo.outOfSpec?'row-alert':''}"><td class="muted">${esc(r.Abertura)}</td><td>${esc(r.Cidade)}</td><td class="muted">${esc(r.Colaborador)}</td><td class="muted">${esc(r.Login)}</td><td class="sectioncell"><div class="sectiontext">${esc(r.Relato)}</div></td><td class="sectioncell">${badges}<div class="sectiontext">${esc(r.Sinal)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Acoes)}</div></td></tr>`;
  }).join('');
 }
-function setupFilters(){['fConexao','fOnu','fSinal','fAbertura','fCidade','fCaixa'].forEach(id=>$(id).disabled=false);}
+function setupFilters(){
+ ['fConexao','fOnu','fSinal','fAbertura','fCidade','fCaixa','search','toggleSearch','toggleFilters'].forEach(id=>$(id).disabled=false);
+}
 
 function processRows(matrix){
  if(!matrix.length)throw Error('A planilha está vazia.');
@@ -138,11 +151,16 @@ function processRows(matrix){
  $('sim').textContent=connected;
  $('onuOffline').textContent=offlineOnu;
  $('onuOnlineHint').textContent=`ONU Online: ${onlineOnu}`;
- $('search').disabled=false;
  setupFilters();
  render();
 }
 function parseCSV(text){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"'){quoted=false;}else{field+=c;}}else if(c==='"'){quoted=true;}else if(c===';'){row.push(field);field='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&n==='\n')i++;row.push(field);field='';if(row.some(v=>String(v).trim()!==''))rows.push(row);row=[];}else{field+=c;}}row.push(field);if(row.some(v=>String(v).trim()!==''))rows.push(row);return rows;}
 async function loadFile(file){try{if(!window.XLSX)throw Error('A biblioteca de leitura não carregou. Verifique a conexão com a internet e atualize a página.');let matrix;if(file.name.toLowerCase().endsWith('.csv')){const text=await file.text();matrix=parseCSV(text.replace(/^\uFEFF/,''));}else{const data=await file.arrayBuffer();const wb=XLSX.read(data,{type:'array',raw:false,cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:false});}processRows(matrix)}catch(e){alert('Não foi possível ler a planilha: '+e.message)}}
-$('file').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''});const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});$('search').addEventListener('input',render);['fConexao','fOnu','fSinal','fAbertura'].forEach(id=>$(id).addEventListener('change',render));['fCidade','fCaixa'].forEach(id=>$(id).addEventListener('input',render));$('clearFilters').addEventListener('click',()=>{['fConexao','fOnu','fSinal','fAbertura','fCidade','fCaixa'].forEach(id=>$(id).value='');$('search').value='';render()});
+$('file').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''});const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
+$('toggleSearch').addEventListener('click',()=>setSearchOpen(!searchExpanded));
+$('toggleFilters').addEventListener('click',()=>setFiltersOpen(!filtersExpanded));
+$('search').addEventListener('input',render);
+['fConexao','fOnu','fSinal','fAbertura'].forEach(id=>$(id).addEventListener('change',render));
+['fCidade','fCaixa'].forEach(id=>$(id).addEventListener('input',render));
+$('clearFilters').addEventListener('click',()=>{['fConexao','fOnu','fSinal','fAbertura','fCidade','fCaixa'].forEach(id=>$(id).value='');$('search').value='';render()});
 $('export').addEventListener('click',()=>{if(!visibleRows.length)return;const lines=[['Abertura','Cidade','Colaborador','Login','Relato do cliente','Sinal da fibra','Ações tomadas'].map(csvCell).join(';'),...visibleRows.map(r=>[r.Abertura,r.Cidade,r.Colaborador,r.Login,r.Relato,r.Sinal,r.Acoes].map(csvCell).join(';'))];const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ordens_sem_acesso_filtradas.csv';a.click();URL.revokeObjectURL(url)});
