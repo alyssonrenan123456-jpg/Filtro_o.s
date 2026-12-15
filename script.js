@@ -1,5 +1,4 @@
-const APP_VERSION='2.2.1';
-const SIGNAL_ATTENUATION_DBM=-25;
+const APP_VERSION='2.2.2';
 const CTO_MULTI_MIN=2;
 const $=id=>document.getElementById(id);
 $('appVersion').textContent='v'+APP_VERSION;
@@ -24,13 +23,6 @@ function parseMessage(message){
 }
 function getCaixa(sinal){const m=String(sinal||'').match(/(?:^|\n|\s)CAIXA\s*:\s*([^\n]+)/i);return m?m[1].trim():'Não identificada';}
 function getOnuStatus(message){const s=extractSection(message,'SINAL\\s+DA\\s+FIBRA',['CLIENTE\\s+DOCUMENTADO\\s+NA\\s+CAIXA','AÇÕES\\s+TOMADAS','RESULTADO\\s+FINAL']);const match=s.match(/(?:^|\s)STATUS\s*:\s*([^\n\r]+)/i);if(!match)return 'Não identificado';const v=norm(match[1]).replace(/[\s_]/g,'-');if(/\bon-?line\b|\bonline\b/.test(v))return 'Online';if(/\boff-?line\b|\boffline\b/.test(v))return 'Offline';return match[1].trim();}
-function getRowSignalDbm(sinal){
- const text=String(sinal||'');
- const matches=[...text.matchAll(/(?:RX|TX|SINAL|POT[ÊE]NCIA|DBM)[^\n\r-]{0,18}(-\d{1,2}(?:[.,]\d{1,2})?)(?:\s*dBm)?/gi)];
- const values=matches.map(m=>Number(m[1].replace(',','.'))).filter(n=>!Number.isNaN(n)&&n<0&&n>-80);
- if(!values.length)return null;
- return Math.min(...values);
-}
 function toIsoDate(value){
  const raw=String(value??'').trim();
  if(!raw)return '';
@@ -68,43 +60,17 @@ function renderCornerAlerts(rows){
   const c=String(r.Caixa||'').trim();
   if(!c||norm(c)==='nao identificada')return;
   const key=norm(c);
-  if(!groups.has(key))groups.set(key,{caixa:c,calls:[],signals:[]});
-  const g=groups.get(key);
-  g.calls.push(r);
-  if(typeof r.SignalDbm==='number')g.signals.push(r.SignalDbm);
+  if(!groups.has(key))groups.set(key,{caixa:c,calls:[]});
+  groups.get(key).calls.push(r);
  });
  const multiCtos=[...groups.values()].filter(g=>g.calls.length>=CTO_MULTI_MIN).sort((a,b)=>b.calls.length-a.calls.length);
- const attenuatedCtos=[...groups.values()].filter(g=>g.signals.length&&((g.signals.reduce((acc,v)=>acc+v,0)/g.signals.length)<SIGNAL_ATTENUATION_DBM)).sort((a,b)=>{
-  const avgA=a.signals.reduce((x,y)=>x+y,0)/a.signals.length;
-  const avgB=b.signals.reduce((x,y)=>x+y,0)/b.signals.length;
-  return avgA-avgB;
- });
- const attenuatedCalls=rows.filter(r=>typeof r.SignalDbm==='number'&&r.SignalDbm<SIGNAL_ATTENUATION_DBM);
- const totalAlerts=multiCtos.length+attenuatedCtos.length+attenuatedCalls.length;
- if(!totalAlerts){box.classList.add('hidden');body.innerHTML='';return;}
+ if(!multiCtos.length){box.classList.add('hidden');body.innerHTML='';return;}
  box.classList.remove('hidden');
  const activeCaixa=norm($('fCaixa').value);
- const parts=[];
- if(multiCtos.length){
-  parts.push(`<div class="corner-group"><div class="corner-title">Caixas com múltiplos chamados</div>${multiCtos.map(g=>{
-   const active=activeCaixa&&activeCaixa===norm(g.caixa);
-   return `<button type="button" class="corner-item warn ${active?'active':''}" data-caixa="${esc(g.caixa)}"><b>${g.calls.length} chamados</b><span>${esc(g.caixa)}</span></button>`;
-  }).join('')}</div>`);
- }
- if(attenuatedCtos.length||attenuatedCalls.length){
-  const ctoItems=attenuatedCtos.map(g=>{
-   const avg=(g.signals.reduce((acc,v)=>acc+v,0)/g.signals.length).toFixed(1);
-   const active=activeCaixa&&activeCaixa===norm(g.caixa);
-   return `<button type="button" class="corner-item bad ${active?'active':''}" data-caixa="${esc(g.caixa)}"><b>média ${avg} dBm</b><span>${esc(g.caixa)}</span></button>`;
-  });
-  const callItems=attenuatedCalls.slice(0,8).map(r=>{
-   const alvo=norm(r.Caixa)!=='nao identificada'?r.Caixa:r.Login;
-   const active=activeCaixa&&norm(r.Caixa)===activeCaixa;
-   return `<button type="button" class="corner-item bad ${active?'active':''}" data-caixa="${esc(alvo)}"><b>${r.SignalDbm.toFixed(1)} dBm</b><span>${esc(r.Login||r.Caixa)}</span></button>`;
-  });
-  parts.push(`<div class="corner-group"><div class="corner-title">Sinal atenuado (&lt; ${SIGNAL_ATTENUATION_DBM} dBm)</div>${[...ctoItems,...callItems].join('')}</div>`);
- }
- body.innerHTML=parts.join('');
+ body.innerHTML=`<div class="corner-group"><div class="corner-title">Caixas com múltiplos chamados</div>${multiCtos.map(g=>{
+  const active=activeCaixa&&activeCaixa===norm(g.caixa);
+  return `<button type="button" class="corner-item warn ${active?'active':''}" data-caixa="${esc(g.caixa)}"><b>${g.calls.length} chamados</b><span>${esc(g.caixa)}</span></button>`;
+ }).join('')}</div>`;
  body.querySelectorAll('.corner-item').forEach(btn=>{
   btn.addEventListener('click',()=>{
    const target=btn.getAttribute('data-caixa')||'';
@@ -136,11 +102,7 @@ function render(){
  $('matches').textContent=rows.length;
  $('export').disabled=!rows.length;
  const body=$('tbody');if(!rows.length){body.innerHTML='<tr><td colspan="7" class="empty">Nenhum chamado corresponde aos filtros.</td></tr>';return}
- body.innerHTML=rows.map(r=>{
-  const att=typeof r.SignalDbm==='number'&&r.SignalDbm<SIGNAL_ATTENUATION_DBM;
-  const badge=att?`<div class="rowbadges"><span class="badge bad">Atenuado · ${r.SignalDbm.toFixed(1)} dBm</span></div>`:'';
-  return `<tr class="${att?'row-alert':''}"><td class="muted">${esc(r.Abertura)}</td><td class="city">${esc(r.Cidade)}</td><td class="muted">${esc(r.Colaborador)}</td><td class="mono">${esc(r.Login)}</td><td class="sectioncell"><div class="sectiontext">${esc(r.Relato)}</div></td><td class="sectioncell">${badge}<div class="sectiontext">${esc(r.Sinal)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Acoes)}</div></td></tr>`;
- }).join('');
+ body.innerHTML=rows.map(r=>`<tr><td class="muted">${esc(r.Abertura)}</td><td class="city">${esc(r.Cidade)}</td><td class="muted">${esc(r.Colaborador)}</td><td class="mono">${esc(r.Login)}</td><td class="sectioncell"><div class="sectiontext">${esc(r.Relato)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Sinal)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Acoes)}</div></td></tr>`).join('');
 }
 function setupFilters(){
  ['fConexao','fOnu','fAberturaDe','fAberturaAte','fCidade','fCaixa','search','toggleSearch','toggleFilters'].forEach(id=>$(id).disabled=false);
@@ -170,7 +132,6 @@ function processRows(matrix){
    o.AberturaIso=toIsoDate(o.Abertura);
    o.Onu=getOnuStatus(o.Mensagem);
    o.Caixa=getCaixa(o.Sinal);
-   o.SignalDbm=getRowSignalDbm(o.Sinal);
    return o;
  });
  const connected=allRows.filter(r=>norm(r['Status conexão'])==='sim').length;
