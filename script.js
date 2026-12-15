@@ -6,7 +6,7 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_cofuf63hvrFs-ZIPpp5fMA_uTjPz1-z
 const SUPABASE_TABLE = 'ticket_obs';
 
 const NOC_USERS = [
-  { user: 'alysson@ultra', pass: 'Ultr@Net01', name: 'Alysson Cordeiro' },
+{ user: 'alysson@ultra', pass: 'Ultr@Net01', name: 'Alysson Cordeiro' },
   { user: 'joao@ultra', pass: 'Ultr@Net02', name: 'João Fretes' },
   { user: 'gustavo@ultra', pass: 'Ultr@Net03', name: 'Gustavo Menegatt' },
   { user: 'adriel@ultra', pass: 'Ultr@Net04', name: 'Adriel Barbosa' },
@@ -161,7 +161,7 @@ function supabaseHeaders(extra = {}) {
 async function syncSharedObs() {
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return;
   try {
-    const endpoint = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=ticket_key,author,time,text&order=id.asc`;
+    const endpoint = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=id,ticket_key,author,time,text&order=id.asc`;
     const res = await fetch(endpoint, { method: 'GET', headers: supabaseHeaders(), cache: 'no-store' });
     if (!res.ok) {
       console.warn('Falha ao sincronizar obs no Supabase:', res.status);
@@ -175,6 +175,7 @@ async function syncSharedObs() {
         const k = String(r.ticket_key);
         if (!grouped[k]) grouped[k] = [];
         grouped[k].push({
+          id: r.id ?? null,
           author: String(r.author || 'Analista'),
           time: String(r.time || ''),
           text: String(r.text || '')
@@ -228,6 +229,7 @@ async function deleteSharedObs(key, index, entry) {
   const safeKey = String(key || '').trim();
   if (!safeKey || !Array.isArray(obsStore[safeKey])) return;
 
+  const target = entry || obsStore[safeKey][index];
   obsStore[safeKey].splice(index, 1);
   if (!obsStore[safeKey].length) {
     delete obsStore[safeKey];
@@ -236,15 +238,19 @@ async function deleteSharedObs(key, index, entry) {
   render();
   if (activeObsRow) renderObsModal(activeObsRow);
 
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !target) return;
   try {
-    const params = new URLSearchParams({
-      ticket_key: `eq.${safeKey}`,
-      author: `eq.${entry?.author || ''}`,
-      time: `eq.${entry?.time || ''}`,
-      text: `eq.${entry?.text || ''}`
-    });
-    const endpoint = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?${params.toString()}`;
+    let endpoint = '';
+    if (target.id !== undefined && target.id !== null) {
+      endpoint = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.${encodeURIComponent(target.id)}`;
+    } else {
+      const params = new URLSearchParams({
+        ticket_key: `eq.${safeKey}`,
+        text: `eq.${target.text || ''}`
+      });
+      endpoint = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?${params.toString()}`;
+    }
+
     const res = await fetch(endpoint, {
       method: 'DELETE',
       headers: supabaseHeaders({ 'Prefer': 'return=minimal' })
@@ -252,9 +258,7 @@ async function deleteSharedObs(key, index, entry) {
     if (!res.ok) {
       const errText = await res.text();
       console.warn('Falha ao apagar obs no Supabase:', res.status, errText);
-      return;
     }
-    await syncSharedObs();
   } catch (err) {
     console.warn('Erro de rede ao apagar obs:', err);
   }
@@ -514,7 +518,7 @@ const drop = $('drop');
 if (drop) {
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
-  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) loadFile(e.target.files[0]); });
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
 }
 if ($('toggleSearch')) $('toggleSearch').addEventListener('click', () => setSearchOpen(!searchExpanded));
 if ($('toggleFilters')) $('toggleFilters').addEventListener('click', () => setFiltersOpen(!filtersExpanded));
