@@ -7,8 +7,11 @@ const SUPABASE_TABLE = 'ticket_obs';
 
 // Cadastre aqui os usuários e senhas da equipe
 const NOC_USERS = [
-  { user: 'alysson', pass: 'noc123', name: 'Alysson' },
-  { user: 'suporte', pass: 'suporte123', name: 'Suporte NOC' }
+  { user: 'alysson@ultra', pass: 'Ultr@Net01', name: 'Alysson Cordeiro' },
+  { user: 'joao@ultra', pass: 'Ultr@Net02', name: 'João Fretes' }
+  { user: 'gustavo@ultra', pass: 'Ultr@Net03', name: 'Gustavo Menegatt' }
+  { user: 'adriel@ultra', pass: 'Ultr@Net04', name: 'Adriel Barbosa' }
+  { user: 'luydi@ultra', pass: 'Ultr@Net05', name: 'Luydi Moraes' }
 ];
 
 const LOCAL_OBS_KEY = 'noc_ordens_sem_acesso_obs_v1';
