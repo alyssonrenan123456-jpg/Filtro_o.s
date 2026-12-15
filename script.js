@@ -1,10 +1,32 @@
 const APP_VERSION='2.2.2';
 const CTO_MULTI_MIN=2;
+
+// Supabase (sincronização compartilhada de observações)
+const SUPABASE_URL='https://kearixdyypnujpmxpimt.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_cofuf63hvrFs-ZIPpp5fMA_uTjPz1-z';
+const SUPABASE_TABLE='ticket_obs';
+
+// Usuários de exemplo para identificar o autor das observações
+// (ajuste conforme os analistas do NOC)
+const NOC_USERS=[
+ {user:'alysson',pass:'noc123',name:'Alysson'},
+ {user:'suporte',pass:'suporte123',name:'Suporte NOC'}
+];
+
+const LOCAL_OBS_KEY='noc_ordens_sem_acesso_obs_v1';
+const LOCAL_USER_KEY='noc_ordens_sem_acesso_user_v1';
+
 const $=id=>document.getElementById(id);
-$('appVersion').textContent='v'+APP_VERSION;
-$('footerVersion').textContent='Ordens sem acesso · v'+APP_VERSION;
+if($('appVersion'))$('appVersion').textContent='v'+APP_VERSION;
+if($('footerVersion'))$('footerVersion').textContent='Ordens sem acesso · v'+APP_VERSION;
+
 let allRows=[],visibleRows=[];
 let searchExpanded=false,filtersExpanded=false,cornerMinimized=false;
+let obsStore={};
+let activeObsKey='';
+let activeObsRow=null;
+let currentUser=loadSavedUser();
+
 function norm(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()}
 function cleanSection(s){return String(s||'').replace(/\r/g,' ').replace(/[\t ]+/g,' ').replace(/\s*[-=]{5,}\s*/g,' ').replace(/\s{2,}/g,' ').trim().replace(/^[：:>\-=\s]+|[：:>\-=\s]+$/g,'')}
 function extractSection(message,start,ends){
@@ -42,6 +64,174 @@ function toIsoDate(value){
 }
 function csvCell(v){let s=String(v??'').replace(/[\r\n\t]+/g,' ').replace(/\s{2,}/g,' ').trim();return '"'+s.replace(/"/g,'""')+'"'}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function getTicketKey(r){
+ return [norm(r.Abertura),norm(r.Login),norm(r.Cidade),norm(r.Caixa)].filter(Boolean).join('|')||norm(r.Mensagem).slice(0,80);
+}
+
+function loadLocalObs(){
+ try{
+  const raw=localStorage.getItem(LOCAL_OBS_KEY);
+  const parsed=raw?JSON.parse(raw):{};
+  if(parsed&&typeof parsed==='object')obsStore=parsed;
+ }catch(_){}
+}
+function saveLocalObs(){
+ try{localStorage.setItem(LOCAL_OBS_KEY,JSON.stringify(obsStore));}catch(_){}
+}
+
+function loadSavedUser(){
+ try{
+  const raw=sessionStorage.getItem(LOCAL_USER_KEY)||localStorage.getItem(LOCAL_USER_KEY);
+  return raw?JSON.parse(raw):null;
+ }catch(_){return null;}
+}
+function setSavedUser(u){
+ currentUser=u;
+ try{
+  if(u){sessionStorage.setItem(LOCAL_USER_KEY,JSON.stringify(u));}
+  else{sessionStorage.removeItem(LOCAL_USER_KEY);localStorage.removeItem(LOCAL_USER_KEY);}
+ }catch(_){}
+ updateAuthUI();
+}
+function updateAuthUI(){
+ const status=$('authStatus');
+ const btn=$('authBtn');
+ if(status){
+  status.textContent=currentUser?`Analista: ${currentUser.name}`:'Não autenticado';
+ }
+ if(btn){
+  btn.textContent=currentUser?'Sair':'Entrar';
+ }
+}
+
+function supabaseHeaders(extra={}){
+ return {
+  'apikey':SUPABASE_PUBLISHABLE_KEY,
+  'Authorization':`Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+  'Content-Type':'application/json',
+  ...extra
+ };
+}
+
+async function syncSharedObs(){
+ if(!SUPABASE_URL||!SUPABASE_PUBLISHABLE_KEY)return;
+ try{
+  const endpoint=`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=ticket_key,author,time,text&order=id.asc`;
+  const res=await fetch(endpoint,{method:'GET',headers:supabaseHeaders(),cache:'no-store'});
+  if(!res.ok){
+   console.warn('Falha ao sincronizar obs no Supabase:',res.status);
+   return;
+  }
+  const rows=await res.json();
+  if(Array.isArray(rows)){
+   const grouped={};
+   for(const r of rows){
+    if(!r||!r.ticket_key||!r.text)continue;
+    const k=String(r.ticket_key);
+    if(!grouped[k])grouped[k]=[];
+    grouped[k].push({
+     author:String(r.author||'Analista'),
+     time:String(r.time||''),
+     text:String(r.text||'')
+    });
+   }
+   obsStore=grouped;
+   saveLocalObs();
+   render();
+   if(activeObsRow)renderObsModal(activeObsRow);
+  }
+ }catch(err){
+  console.warn('Erro de rede ao sincronizar obs:',err);
+ }
+}
+
+async function pushSharedObs(key,entry){
+ const safeKey=String(key||'').trim();
+ if(!safeKey||!entry||!entry.text)return;
+ obsStore[safeKey]=Array.isArray(obsStore[safeKey])?obsStore[safeKey]:[];
+ obsStore[safeKey].push(entry);
+ saveLocalObs();
+ render();
+ if(activeObsRow)renderObsModal(activeObsRow);
+
+ if(!SUPABASE_URL||!SUPABASE_PUBLISHABLE_KEY)return;
+ try{
+  const endpoint=`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`;
+  const res=await fetch(endpoint,{
+   method:'POST',
+   headers:supabaseHeaders({'Prefer':'return=minimal'}),
+   body:JSON.stringify([{
+    ticket_key:safeKey,
+    author:String(entry.author||'Analista'),
+    time:String(entry.time||''),
+    text:String(entry.text||'')
+   }])
+  });
+  if(!res.ok){
+   const errText=await res.text();
+   console.warn('Falha ao salvar obs no Supabase:',res.status,errText);
+   return;
+  }
+  await syncSharedObs();
+ }catch(err){
+  console.warn('Erro de rede ao salvar obs:',err);
+ }
+}
+
+function openLoginModal(afterAction=null){
+ pendingAfterLogin=afterAction;
+ if($('loginError'))$('loginError').textContent='';
+ if($('loginUser'))$('loginUser').value='';
+ if($('loginPass'))$('loginPass').value='';
+ if($('loginModal'))$('loginModal').classList.remove('hidden');
+ if($('loginUser'))$('loginUser').focus();
+}
+function closeLoginModal(){
+ pendingAfterLogin=null;
+ if($('loginModal'))$('loginModal').classList.add('hidden');
+}
+
+let pendingAfterLogin=null;
+
+function openObsModal(row){
+ activeObsRow=row;
+ activeObsKey=getTicketKey(row);
+ if($('obsModalTitle'))$('obsModalTitle').textContent=`Observações · ${row.Login||'Sem login'}`;
+ if($('obsModalMeta'))$('obsModalMeta').textContent=`${row.Cidade||''} ${row.Caixa?'· '+row.Caixa:''} ${row.Abertura?'· '+row.Abertura:''}`;
+ renderObsModal(row);
+ if($('obsModal'))$('obsModal').classList.remove('hidden');
+ if($('obsInput'))$('obsInput').focus();
+}
+function closeObsModal(){
+ activeObsKey='';
+ activeObsRow=null;
+ if($('obsModal'))$('obsModal').classList.add('hidden');
+}
+function renderObsModal(row){
+ const listEl=$('obsList');
+ if(!listEl)return;
+ const key=getTicketKey(row);
+ const items=Array.isArray(obsStore[key])?obsStore[key]:[];
+ if(!items.length){
+  listEl.innerHTML='<div class="muted">Nenhuma observação registrada para este chamado.</div>';
+  return;
+ }
+ listEl.innerHTML=items.map(it=>`
+  <div class="obs-item">
+   <div class="obs-head"><b>${esc(it.author||'Analista')}</b><span>${esc(it.time||'')}</span></div>
+   <div class="obs-body">${esc(it.text||'')}</div>
+  </div>
+ `).join('');
+}
+
+function formatObsCell(r){
+ const items=Array.isArray(obsStore[r._key])?obsStore[r._key]:[];
+ const last=items.length?items[items.length-1]:null;
+ const summary=last?`${esc(last.author)}: ${esc(last.text)} (${items.length})`:'<span class="muted">Adicionar obs</span>';
+ return `<button type="button" class="obs-btn" data-key="${esc(r._key)}">${summary}</button>`;
+}
+
 function setSearchOpen(open){
  searchExpanded=Boolean(open);
  $('searchBox').classList.toggle('open',searchExpanded);
@@ -93,7 +283,8 @@ function render(){
  const rows=allRows.filter(r=>{
   const dateOk=(!f.de||(r.AberturaIso&&r.AberturaIso>=f.de))&&(!f.ate||(r.AberturaIso&&r.AberturaIso<=f.ate));
   const checks=(!f.conexao||norm(r['Status conexão'])===norm(f.conexao))&&(!f.onu||r.Onu===f.onu)&&dateOk&&(!f.cidade||norm(r.Cidade).includes(f.cidade))&&(!f.caixa||norm(r.Caixa).includes(f.caixa));
-  const search=!q||[r.Cidade,r.Login,r.Colaborador,r.Relato,r.Sinal,r.Acoes,r.Caixa,r.Abertura].some(v=>norm(v).includes(q));
+  const obsText=(obsStore[r._key]||[]).map(x=>`${x.author} ${x.text}`).join(' ');
+  const search=!q||[r.Cidade,r.Login,r.Colaborador,r.Relato,r.Sinal,r.Acoes,r.Caixa,r.Abertura,obsText].some(v=>norm(v).includes(q));
   return checks&&search;
  });
  visibleRows=rows;
@@ -101,11 +292,21 @@ function render(){
  $('shown').textContent=`${rows.length} de ${allRows.length} chamados`;
  $('matches').textContent=rows.length;
  $('export').disabled=!rows.length;
- const body=$('tbody');if(!rows.length){body.innerHTML='<tr><td colspan="7" class="empty">Nenhum chamado corresponde aos filtros.</td></tr>';return}
- body.innerHTML=rows.map(r=>`<tr><td class="muted">${esc(r.Abertura)}</td><td class="city">${esc(r.Cidade)}</td><td class="muted">${esc(r.Colaborador)}</td><td class="mono">${esc(r.Login)}</td><td class="sectioncell"><div class="sectiontext">${esc(r.Relato)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Sinal)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Acoes)}</div></td></tr>`).join('');
+ const body=$('tbody');
+ if(!rows.length){body.innerHTML='<tr><td colspan="8" class="empty">Nenhum chamado corresponde aos filtros.</td></tr>';return}
+ body.innerHTML=rows.map(r=>`<tr><td class="muted">${esc(r.Abertura)}</td><td class="city">${esc(r.Cidade)}</td><td class="muted">${esc(r.Colaborador)}</td><td class="mono">${esc(r.Login)}</td><td class="sectioncell"><div class="sectiontext">${esc(r.Relato)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Sinal)}</div></td><td class="sectioncell"><div class="sectiontext">${esc(r.Acoes)}</div></td><td class="obscell">${formatObsCell(r)}</td></tr>`).join('');
+ body.querySelectorAll('.obs-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+   const k=btn.getAttribute('data-key')||'';
+   const row=allRows.find(item=>item._key===k);
+   if(row)openObsModal(row);
+  });
+ });
 }
 function setupFilters(){
- ['fConexao','fOnu','fAberturaDe','fAberturaAte','fCidade','fCaixa','search','toggleSearch','toggleFilters'].forEach(id=>$(id).disabled=false);
+ ['fConexao','fOnu','fAberturaDe','fAberturaAte','fCidade','fCaixa','search','toggleSearch','toggleFilters'].forEach(id=>{
+  if($(id))$(id).disabled=false;
+ });
 }
 
 function processRows(matrix){
@@ -132,6 +333,7 @@ function processRows(matrix){
    o.AberturaIso=toIsoDate(o.Abertura);
    o.Onu=getOnuStatus(o.Mensagem);
    o.Caixa=getCaixa(o.Sinal);
+   o._key=getTicketKey(o);
    return o;
  });
  const connected=allRows.filter(r=>norm(r['Status conexão'])==='sim').length;
@@ -141,19 +343,84 @@ function processRows(matrix){
  $('onuOffline').textContent=offlineOnu;
  setupFilters();
  render();
+ syncSharedObs();
 }
 function parseCSV(text){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"'){quoted=false;}else{field+=c;}}else if(c==='"'){quoted=true;}else if(c===';'){row.push(field);field='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&n==='\n')i++;row.push(field);field='';if(row.some(v=>String(v).trim()!==''))rows.push(row);row=[];}else{field+=c;}}row.push(field);if(row.some(v=>String(v).trim()!==''))rows.push(row);return rows;}
 async function loadFile(file){try{if(!window.XLSX)throw Error('A biblioteca de leitura não carregou. Verifique a conexão com a internet e atualize a página.');let matrix;if(file.name.toLowerCase().endsWith('.csv')){const text=await file.text();matrix=parseCSV(text.replace(/^\uFEFF/,''));}else{const data=await file.arrayBuffer();const wb=XLSX.read(data,{type:'array',raw:false,cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:false});}processRows(matrix)}catch(e){alert('Não foi possível ler a planilha: '+e.message)}}
-$('file').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''});const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.target.files[0])});
-$('toggleSearch').addEventListener('click',()=>setSearchOpen(!searchExpanded));
-$('toggleFilters').addEventListener('click',()=>setFiltersOpen(!filtersExpanded));
-$('toggleCorner').addEventListener('click',()=>{
+
+if($('file'))$('file').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''});
+const drop=$('drop');
+if(drop){
+ drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});
+ drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+ drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
+}
+if($('toggleSearch'))$('toggleSearch').addEventListener('click',()=>setSearchOpen(!searchExpanded));
+if($('toggleFilters'))$('toggleFilters').addEventListener('click',()=>setFiltersOpen(!filtersExpanded));
+if($('toggleCorner'))$('toggleCorner').addEventListener('click',()=>{
  cornerMinimized=!cornerMinimized;
  $('cornerBody').classList.toggle('hidden',cornerMinimized);
  $('toggleCorner').textContent=cornerMinimized?'Expandir':'Minimizar';
 });
-$('search').addEventListener('input',render);
-['fConexao','fOnu','fAberturaDe','fAberturaAte'].forEach(id=>$(id).addEventListener('change',render));
-['fCidade','fCaixa'].forEach(id=>$(id).addEventListener('input',render));
-$('clearFilters').addEventListener('click',()=>{['fConexao','fOnu','fAberturaDe','fAberturaAte','fCidade','fCaixa'].forEach(id=>$(id).value='');$('search').value='';render()});
-$('export').addEventListener('click',()=>{if(!visibleRows.length)return;const lines=[['Abertura','Cidade','Colaborador','Login','Relato do cliente','Sinal da fibra','Ações tomadas'].map(csvCell).join(';'),...visibleRows.map(r=>[r.Abertura,r.Cidade,r.Colaborador,r.Login,r.Relato,r.Sinal,r.Acoes].map(csvCell).join(';'))];const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ordens_sem_acesso_filtradas.csv';a.click();URL.revokeObjectURL(url)});
+if($('search'))$('search').addEventListener('input',render);
+['fConexao','fOnu','fAberturaDe','fAberturaAte'].forEach(id=>{if($(id))$(id).addEventListener('change',render)});
+['fCidade','fCaixa'].forEach(id=>{if($(id))$(id).addEventListener('input',render)});
+if($('clearFilters'))$('clearFilters').addEventListener('click',()=>{['fConexao','fOnu','fAberturaDe','fAberturaAte','fCidade','fCaixa'].forEach(id=>{if($(id))$(id).value=''});if($('search'))$('search').value='';render()});
+
+if($('export'))$('export').addEventListener('click',()=>{
+ if(!visibleRows.length)return;
+ const lines=[
+  ['Abertura','Cidade','Colaborador','Login','Relato do cliente','Sinal da fibra','Ações tomadas','Observações'].map(csvCell).join(';'),
+  ...visibleRows.map(r=>{
+   const obsText=(obsStore[r._key]||[]).map(o=>`[${o.time||''}] ${o.author||''}: ${o.text||''}`).join(' | ');
+   return [r.Abertura,r.Cidade,r.Colaborador,r.Login,r.Relato,r.Sinal,r.Acoes,obsText].map(csvCell).join(';');
+  })
+ ];
+ const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;a.download='ordens_sem_acesso_filtradas.csv';a.click();
+ URL.revokeObjectURL(url);
+});
+
+if($('authBtn'))$('authBtn').addEventListener('click',()=>{
+ if(currentUser){setSavedUser(null);}
+ else{openLoginModal();}
+});
+if($('loginClose'))$('loginClose').addEventListener('click',closeLoginModal);
+if($('loginForm'))$('loginForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const u=norm($('loginUser')?.value);
+ const p=String($('loginPass')?.value||'');
+ const found=NOC_USERS.find(item=>norm(item.user)===u&&item.pass===p);
+ if(!found){
+  if($('loginError'))$('loginError').textContent='Usuário ou senha inválidos.';
+  return;
+ }
+ const next=pendingAfterLogin;
+ setSavedUser({user:found.user,name:found.name});
+ closeLoginModal();
+ if(typeof next==='function')next();
+});
+
+if($('obsClose'))$('obsClose').addEventListener('click',closeObsModal);
+if($('obsForm'))$('obsForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!activeObsKey||!activeObsRow)return;
+ if(!currentUser){
+  openLoginModal(()=>{$('obsInput')?.focus();});
+  return;
+ }
+ const txt=String($('obsInput')?.value||'').trim();
+ if(!txt)return;
+ const now=new Date();
+ const time=now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · '+now.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+ const entry={author:currentUser.name,time,text:txt};
+ if($('obsInput'))$('obsInput').value='';
+ await pushSharedObs(activeObsKey,entry);
+});
+
+loadLocalObs();
+updateAuthUI();
+syncSharedObs();
+setInterval(syncSharedObs,15000);
