@@ -6,7 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="style.css"></head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="logo">U</div><div><div class="eyebrow">UltraTelecom · NOC</div><div class="title">Ordens sem acesso</div><div class="version"><span class="version-dot"></span><span id="appVersion">Versão 1.9.3</span></div></div></div><div class="privacy">Processamento local no navegador</div></header>
+<header class="top"><div class="brand"><div class="logo">U</div><div><div class="eyebrow">UltraTelecom · NOC</div><div class="title">Ordens sem acesso</div><div class="version"><span class="version-dot"></span><span id="appVersion">Versão 1.9.4</span></div></div></div><div class="privacy">Processamento local no navegador</div></header>
 <section class="upload" id="drop"><strong>Arraste sua planilha para cá</strong><p>ou selecione um arquivo CSV ou XLSX exportado do sistema.</p><label class="btn" for="file">Selecionar planilha</label><input id="file" type="file" accept=".csv,.xlsx,.xls"></section>
 <section class="stats">
 <div class="stat"><div class="label">Registros carregados</div><div class="num" id="total">—</div><div class="hint">Linhas válidas da planilha</div></div>
@@ -18,8 +18,15 @@
 <div class="ctoalert-head"><b>Alerta de Caixa (CTO) com múltiplos chamados</b><span id="ctoAlertSub"></span></div>
 <div class="ctoalert-list" id="ctoAlertList"></div>
 </section>
-<div class="filters"><input class="search" id="search" placeholder="Pesquisar cidade, colaborador, login ou caixa..." disabled><button class="btn secondary" id="export" disabled>Exportar filtrados CSV</button></div>
-<section class="filterpanel"><div class="filtertitle"><b>Filtros avançados</b><button class="btn secondary" id="clearFilters" type="button">Limpar filtros</button></div><div class="filtergrid">
+<div class="filters">
+<div class="searchbox" id="searchBox">
+<button class="btn secondary search-toggle" id="toggleSearch" type="button" disabled>Pesquisar</button>
+<input class="search" id="search" placeholder="Pesquisar cidade, colaborador, login ou caixa..." disabled>
+</div>
+<button class="btn secondary" id="toggleFilters" type="button" disabled>Exibir filtros avançados</button>
+<button class="btn secondary" id="export" disabled>Exportar filtrados CSV</button>
+</div>
+<section class="filterpanel hidden" id="filterPanel"><div class="filtertitle"><b>Filtros avançados</b><button class="btn secondary" id="clearFilters" type="button">Limpar filtros</button></div><div class="filtergrid">
 <label>Conexão<select id="fConexao" disabled><option value="">Todas</option><option>Sim</option><option>Não</option></select></label>
 <label>Status da ONU<select id="fOnu" disabled><option value="">Todos</option><option>Online</option><option>Offline</option><option>Não identificado</option></select></label>
 <label>Sinal óptico<select id="fSinal" disabled><option value="">Todos</option><option value="fora">Fora do padrão (&lt; -27 dBm)</option><option value="ok">Dentro do padrão</option></select></label>
@@ -28,6 +35,6 @@
 <label>Caixa<input id="fCaixa" type="text" placeholder="Digite a caixa" disabled></label>
 </div></section>
 <section class="tablebox"><div class="tablehead"><b>Chamados encontrados</b><span id="shown">Aguardando planilha</span></div><div class="scroll"><table><thead><tr><th>Abertura</th><th>Cidade</th><th>Colaborador</th><th>Login</th><th>Relato do cliente</th><th>Sinal da fibra</th><th>Ações tomadas</th></tr></thead><tbody id="tbody"><tr><td colspan="7" class="empty">Carregue uma planilha para começar.</td></tr></tbody></table></div></section>
-<footer class="footer" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span>Ideia de: João Fretes 👱🏻</span><span>Criado por: Alysson 🏃🏻</span><span id="footerVersion">Ordens sem acesso · v1.9.3</span></footer>
+<footer class="footer" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span>Ideia de: João Fretes 👱🏻</span><span>Criado por: Alysson 🏃🏻</span><span id="footerVersion">Ordens sem acesso · v1.9.4</span></footer>
 </main><div class="modal" id="modal"><div class="dialog"><div class="dialoghead"><b id="modalTitle">Mensagem</b><button class="close" id="close">Fechar</button></div><pre id="modalText"></pre></div></div>
 <script src="script.js"></script></body></html>
