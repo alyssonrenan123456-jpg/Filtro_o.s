@@ -423,21 +423,20 @@ th:nth-child(7),td:nth-child(7){width:25%}
   font-size:12.5px;
 }
 
-/* Alertas discretos no canto */
 .corner-alerts{
   position:fixed;
   right:18px;
   bottom:18px;
-  width:min(315px,calc(100vw - 36px));
-  max-height:50vh;
+  width:min(320px,calc(100vw - 36px));
+  max-height:52vh;
   overflow:auto;
-  background:rgba(12,20,35,.88);
+  background:rgba(15,25,44,.94);
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
-  border:1px solid var(--border-strong);
+  border:1px solid rgba(148,179,214,.30);
   border-radius:14px;
   padding:11px 12px;
-  box-shadow:0 14px 36px rgba(0,0,0,.48);
+  box-shadow:0 16px 40px rgba(0,0,0,.55);
   z-index:4;
 }
 .corner-head{
