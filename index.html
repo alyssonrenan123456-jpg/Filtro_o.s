@@ -13,11 +13,11 @@
 <section class="filterpanel"><div class="filtertitle"><b>Filtros avançados</b><button class="btn secondary" id="clearFilters" type="button">Limpar filtros</button></div><div class="filtergrid">
 <label>Conexão<select id="fConexao" disabled><option value="">Todas</option><option>Sim</option><option>Não</option></select></label>
 <label>Status da ONU<select id="fOnu" disabled><option value="">Todos</option><option>Online</option><option>Offline</option><option>Não identificado</option></select></label>
-<label>Status da O.S.<select id="fStatus" disabled><option value="">Todos</option></select></label>
+<label>Data de abertura<input id="fAbertura" type="date" disabled></label>
 <label>Cidade<input id="fCidade" type="text" placeholder="Digite a cidade" disabled></label>
 <label>Caixa<input id="fCaixa" type="text" placeholder="Digite a caixa" disabled></label>
 </div></section>
-<section class="tablebox"><div class="tablehead"><b>Chamados encontrados</b><span id="shown">Aguardando planilha</span></div><div class="scroll"><table><thead><tr><th>Abertura</th><th>Status OS</th><th>Cidade</th><th>Colaborador</th><th>Login</th><th>Relato do cliente</th><th>Sinal da fibra</th><th>Ações tomadas</th></tr></thead><tbody id="tbody"><tr><td colspan="8" class="empty">Carregue uma planilha para começar.</td></tr></tbody></table></div></section>
+<section class="tablebox"><div class="tablehead"><b>Chamados encontrados</b><span id="shown">Aguardando planilha</span></div><div class="scroll"><table><thead><tr><th>Abertura</th><th>Cidade</th><th>Colaborador</th><th>Login</th><th>Relato do cliente</th><th>Sinal da fibra</th><th>Ações tomadas</th></tr></thead><tbody id="tbody"><tr><td colspan="7" class="empty">Carregue uma planilha para começar.</td></tr></tbody></table></div></section>
 <footer class="footer" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span>Ideia de: João Fretes 👱🏻</span><span>Criado por: Alysson 🏃🏻</span><span id="footerVersion">Ordens sem acesso · v1.9.2</span></footer>
 </main><div class="modal" id="modal"><div class="dialog"><div class="dialoghead"><b id="modalTitle">Mensagem</b><button class="close" id="close">Fechar</button></div><pre id="modalText"></pre></div></div>
 <script src="script.js"></script></body></html>
