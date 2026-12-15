@@ -1,4 +1,4 @@
-const APP_VERSION='2.0';
+const APP_VERSION='2.1';
 const SIGNAL_ATTENUATION_DBM=-25;
 const CTO_MULTI_MIN=2;
 const $=id=>document.getElementById(id);
@@ -186,7 +186,7 @@ function processRows(matrix){
 }
 function parseCSV(text){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(quoted){if(c==='"'&&n==='"'){field+='"';i++;}else if(c==='"'){quoted=false;}else{field+=c;}}else if(c==='"'){quoted=true;}else if(c===';'){row.push(field);field='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&n==='\n')i++;row.push(field);field='';if(row.some(v=>String(v).trim()!==''))rows.push(row);row=[];}else{field+=c;}}row.push(field);if(row.some(v=>String(v).trim()!==''))rows.push(row);return rows;}
 async function loadFile(file){try{if(!window.XLSX)throw Error('A biblioteca de leitura não carregou. Verifique a conexão com a internet e atualize a página.');let matrix;if(file.name.toLowerCase().endsWith('.csv')){const text=await file.text();matrix=parseCSV(text.replace(/^\uFEFF/,''));}else{const data=await file.arrayBuffer();const wb=XLSX.read(data,{type:'array',raw:false,cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:false});}processRows(matrix)}catch(e){alert('Não foi possível ler a planilha: '+e.message)}}
-$('file').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''});const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
+$('file').addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''});const drop=$('drop');drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files[0])loadFile(e.target.files[0])});
 $('toggleSearch').addEventListener('click',()=>setSearchOpen(!searchExpanded));
 $('toggleFilters').addEventListener('click',()=>setFiltersOpen(!filtersExpanded));
 $('toggleCorner').addEventListener('click',()=>{
