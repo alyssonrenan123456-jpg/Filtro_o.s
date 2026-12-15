@@ -1,13 +1,11 @@
 const APP_VERSION = '2.2.2';
 const CTO_MULTI_MIN = 2;
 
-// Supabase (sincronização compartilhada de observações)
 const SUPABASE_URL = 'https://kearixdyypnujpmxpimt.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_cofuf63hvrFs-ZIPpp5fMA_uTjPz1-z';
 const SUPABASE_TABLE = 'ticket_obs';
 
-// Usuários de exemplo para identificar o autor das observações
-// (ajuste conforme os analistas do NOC)
+// Cadastre aqui os usuários e senhas da equipe
 const NOC_USERS = [
   { user: 'alysson', pass: 'noc123', name: 'Alysson' },
   { user: 'suporte', pass: 'suporte123', name: 'Suporte NOC' }
@@ -227,11 +225,6 @@ function openLoginModal(afterAction = null) {
   if ($('loginModal')) $('loginModal').classList.remove('hidden');
   if ($('loginUser')) $('loginUser').focus();
 }
-function closeLoginModal() {
-  if (!currentUser) return;
-  pendingAfterLogin = null;
-  if ($('loginModal')) $('loginModal').classList.add('hidden');
-}
 
 function openObsModal(row) {
   if (!currentUser) {
@@ -246,11 +239,13 @@ function openObsModal(row) {
   if ($('obsModal')) $('obsModal').classList.remove('hidden');
   if ($('obsInput')) $('obsInput').focus();
 }
+
 function closeObsModal() {
   activeObsKey = '';
   activeObsRow = null;
   if ($('obsModal')) $('obsModal').classList.add('hidden');
 }
+
 function renderObsModal(row) {
   const listEl = $('obsList');
   if (!listEl) return;
@@ -391,6 +386,7 @@ function processRows(matrix) {
   render();
   syncSharedObs();
 }
+
 function parseCSV(text) {
   const rows = []; let row = [], field = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -412,6 +408,7 @@ function parseCSV(text) {
   if (row.some(v => String(v).trim() !== '')) rows.push(row);
   return rows;
 }
+
 async function loadFile(file) {
   try {
     if (!window.XLSX) throw Error('A biblioteca de leitura não carregou. Verifique a conexão com a internet e atualize a página.');
