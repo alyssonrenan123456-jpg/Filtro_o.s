@@ -497,6 +497,27 @@ td:nth-child(3) {
   margin-bottom: 4px;
 }
 
+.obs-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-del-obs {
+  background: rgba(251, 113, 133, 0.14);
+  color: #fda4af;
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-del-obs:hover {
+  background: rgba(251, 113, 133, 0.28);
+}
+
 .obs-body {
   font-size: 0.84rem;
   white-space: pre-wrap;
