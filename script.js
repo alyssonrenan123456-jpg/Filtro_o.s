@@ -1,4 +1,4 @@
-const APP_VERSION='2.1';
+const APP_VERSION='2.2';
 const SIGNAL_ATTENUATION_DBM=-25;
 const CTO_MULTI_MIN=2;
 const $=id=>document.getElementById(id);
@@ -62,7 +62,7 @@ function setFiltersOpen(open){
 }
 function renderCornerAlerts(rows){
  const box=$('cornerAlerts'),body=$('cornerBody');
- if(!rows.length){box.classList.add('hidden');body.innerHTML='';$('alertCornerHint').textContent='Alertas ativos: 0';return;}
+ if(!rows.length){box.classList.add('hidden');body.innerHTML='';return;}
  const groups=new Map();
  rows.forEach(r=>{
   const c=String(r.Caixa||'').trim();
@@ -81,7 +81,6 @@ function renderCornerAlerts(rows){
  });
  const attenuatedCalls=rows.filter(r=>typeof r.SignalDbm==='number'&&r.SignalDbm<SIGNAL_ATTENUATION_DBM);
  const totalAlerts=multiCtos.length+attenuatedCtos.length+attenuatedCalls.length;
- $('alertCornerHint').textContent=`Alertas ativos: ${totalAlerts}`;
  if(!totalAlerts){box.classList.add('hidden');body.innerHTML='';return;}
  box.classList.remove('hidden');
  const activeCaixa=norm($('fCaixa').value);
@@ -176,11 +175,9 @@ function processRows(matrix){
  });
  const connected=allRows.filter(r=>norm(r['Status conexão'])==='sim').length;
  const offlineOnu=allRows.filter(r=>r.Onu==='Offline').length;
- const onlineOnu=allRows.filter(r=>r.Onu==='Online').length;
  $('total').textContent=allRows.length;
  $('sim').textContent=connected;
  $('onuOffline').textContent=offlineOnu;
- $('onuOnlineHint').textContent=`ONU Online: ${onlineOnu}`;
  setupFilters();
  render();
 }
